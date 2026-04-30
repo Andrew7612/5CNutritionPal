@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 5C NutritionPal
+
+A macro-tracking web app for Claremont Colleges students. Browse dining hall menus across the 5Cs, log food items by serving size, and track daily calories and macros.
+
+## Tech Stack
+
+- **Frontend:** Next.js 16 (App Router), TypeScript, Tailwind CSS
+- **Backend:** Supabase (Auth + Postgres)
+- **Ingestion:** Server-side parsers for Bon Appétit, Sodexo, and Pomona dining
+- **Deployment:** Vercel (with Cron for scheduled ingestion)
 
 ## Getting Started
 
-First, run the development server:
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Set up Supabase
+
+1. Create a project at [supabase.com](https://supabase.com)
+2. Run the migration in `supabase/migrations/001_initial_schema.sql` via the SQL editor
+3. Run the seed in `supabase/seed.sql` to populate dining halls
+4. Copy `.env.local.example` to `.env.local` and fill in your Supabase credentials
+
+### 3. Run the dev server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 4. Trigger menu ingestion
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+curl -X POST http://localhost:3000/api/ingest \
+  -H "Authorization: Bearer changeme" \
+  -H "Content-Type: application/json" \
+  -d '{"date": "2026-04-22"}'
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Project Structure
 
-## Learn More
+```
+src/
+  app/                    # Next.js pages and API routes
+    (auth)/               # Login and signup
+    (app)/                # Authenticated app shell
+      dashboard/          # Daily totals + macro progress
+      menu/               # Browse dining hall menus
+      history/            # Previous-day logs
+      settings/           # Goals and profile
+    api/                  # REST endpoints
+  components/             # React components
+  lib/                    # Supabase clients, types, utilities
+  ingestion/              # Menu scraping/parsing layer
+    providers/            # Per-provider parsers
+supabase/                 # Migrations and seed data
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Dining Data Sources
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| College      | Hall           | Provider     | Nutrition Data |
+|-------------|----------------|--------------|----------------|
+| Pomona      | Frank          | Self-operated| Limited        |
+| Pomona      | Frary          | Self-operated| Limited        |
+| Pomona      | Oldenborg      | Self-operated| Limited        |
+| Harvey Mudd | Hoch-Shanahan  | Sodexo       | Full macros    |
+| CMC         | Collins        | Bon Appétit  | Partial (cal)  |
+| Scripps     | Malott         | Bon Appétit  | Partial (cal)  |
+| Pitzer      | McConnell      | Bon Appétit  | Partial (cal)  |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Ingestion
 
-## Deploy on Vercel
+Menu ingestion runs via `POST /api/ingest` (or `GET` for Vercel Cron). It:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Fetches all dining hall configs from the database
+2. Dispatches to the appropriate provider parser
+3. Upserts `menu_items`, `nutrition_facts`, and `menu_instances`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The Vercel Cron is configured to run at 6 AM, 10 AM, and 4 PM PT daily.
