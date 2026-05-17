@@ -2,18 +2,32 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { DEMO_USER_ID } from "@/lib/constants";
 import { todayString, formatDateDisplay } from "@/lib/utils/dates";
 import { computeDailyTotals } from "@/lib/utils/macros";
 import Card from "@/components/ui/Card";
-import Spinner from "@/components/ui/Spinner";
+import { DashboardSkeleton } from "@/components/ui/Skeleton";
 import CalorieSummary from "@/components/dashboard/CalorieSummary";
 import MacroProgressBar from "@/components/dashboard/MacroProgressBar";
 import MealSection from "@/components/dashboard/MealSection";
 import type { MealLogItem, UserGoals, MealPeriod } from "@/lib/types/nutrition";
 
 const MEAL_SECTIONS: MealPeriod[] = ["breakfast", "lunch", "dinner", "snack"];
+
+const stagger = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.1 },
+  },
+};
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0 },
+};
 
 export default function DashboardPage() {
   const [items, setItems] = useState<MealLogItem[]>([]);
@@ -112,65 +126,79 @@ export default function DashboardPage() {
   const totals = computeDailyTotals(items);
 
   if (loading) {
-    return (
-      <div className="flex justify-center py-20">
-        <Spinner className="h-8 w-8" />
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (error) {
     return (
       <Card className="p-6 text-center m-4">
-        <p className="text-red-500 font-medium mb-2">Connection Error</p>
+        <p className="text-red-400 font-medium mb-2">Connection Error</p>
         <p className="text-sm text-text-muted">{error}</p>
       </Card>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h1 className="text-xl font-bold">Today</h1>
-        <span className="text-sm text-text-muted">{formatDateDisplay(today)}</span>
-      </div>
+    <motion.div
+      className="space-y-4"
+      variants={stagger}
+      initial="hidden"
+      animate="show"
+    >
+      <motion.div variants={fadeUp} className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold text-text">Today</h1>
+        <span className="text-sm text-text-muted font-medium">{formatDateDisplay(today)}</span>
+      </motion.div>
 
-      <Card>
-        <CalorieSummary consumed={totals.calories} target={goals?.calorieTarget ?? null} />
-        <MacroProgressBar totals={totals} goals={goals} />
-      </Card>
+      <motion.div variants={fadeUp}>
+        <Card>
+          <CalorieSummary consumed={totals.calories} target={goals?.calorieTarget ?? null} />
+          <MacroProgressBar totals={totals} goals={goals} />
+        </Card>
+      </motion.div>
 
-      <Card className="p-4">
-        <div className="flex justify-between items-center mb-2">
-          <h2 className="font-semibold">Meal Log</h2>
-          <Link
-            href="/menu"
-            className="text-sm text-primary font-medium hover:underline"
-          >
-            + Add food
-          </Link>
-        </div>
-        <div className="divide-y divide-border">
-          {MEAL_SECTIONS.map((mp) => (
-            <MealSection
-              key={mp}
-              mealPeriod={mp}
-              items={items.filter((i) => i.mealPeriod === mp)}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-            />
-          ))}
-        </div>
-      </Card>
+      <motion.div variants={fadeUp}>
+        <Card className="p-5">
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="font-semibold text-base text-text">Meal Log</h2>
+            <Link
+              href="/menu"
+              className="text-sm text-primary font-semibold hover:text-primary-dark transition-colors flex items-center gap-1"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              Add food
+            </Link>
+          </div>
+          <div className="divide-y divide-border-light">
+            {MEAL_SECTIONS.map((mp) => (
+              <MealSection
+                key={mp}
+                mealPeriod={mp}
+                items={items.filter((i) => i.mealPeriod === mp)}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+              />
+            ))}
+          </div>
+        </Card>
+      </motion.div>
 
       {!goals && (
-        <Card className="p-4 text-center">
-          <p className="text-sm text-text-muted mb-2">Set your daily goals to track progress</p>
-          <Link href="/settings" className="text-sm text-primary font-medium hover:underline">
-            Set goals
-          </Link>
-        </Card>
+        <motion.div variants={fadeUp}>
+          <Card className="p-5 text-center">
+            <div className="text-2xl mb-2">🎯</div>
+            <p className="text-sm text-text-muted mb-3">Set your daily goals to track progress</p>
+            <Link
+              href="/settings"
+              className="inline-flex items-center text-sm text-primary font-semibold hover:text-primary-dark transition-colors"
+            >
+              Set goals →
+            </Link>
+          </Card>
+        </motion.div>
       )}
-    </div>
+    </motion.div>
   );
 }

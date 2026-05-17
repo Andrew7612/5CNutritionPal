@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { DEMO_USER_ID } from "@/lib/constants";
 import { todayString } from "@/lib/utils/dates";
 import Card from "@/components/ui/Card";
-import Spinner from "@/components/ui/Spinner";
+import { MenuItemSkeleton } from "@/components/ui/Skeleton";
 import HallSelector from "@/components/menu/HallSelector";
 import DatePicker from "@/components/menu/DatePicker";
 import MealPeriodTabs from "@/components/menu/MealPeriodTabs";
@@ -18,6 +19,16 @@ import type {
   MealPeriod,
   NutritionSourceType,
 } from "@/lib/types/nutrition";
+
+const stagger = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+};
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0 },
+};
 
 export default function MenuPage() {
   const [halls, setHalls] = useState<DiningHall[]>([]);
@@ -196,8 +207,18 @@ export default function MenuPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-20">
-        <Spinner className="h-8 w-8" />
+      <div className="space-y-4">
+        <div className="h-7 w-36 animate-shimmer rounded-lg" />
+        <div className="flex gap-2">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-14 w-24 animate-shimmer rounded-xl" />
+          ))}
+        </div>
+        <Card className="p-4">
+          {[1, 2, 3, 4].map((i) => (
+            <MenuItemSkeleton key={i} />
+          ))}
+        </Card>
       </div>
     );
   }
@@ -205,47 +226,69 @@ export default function MenuPage() {
   if (error) {
     return (
       <Card className="p-6 text-center m-4">
-        <p className="text-red-500 font-medium mb-2">Connection Error</p>
+        <p className="text-red-400 font-medium mb-2">Connection Error</p>
         <p className="text-sm text-text-muted">{error}</p>
       </Card>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Browse Menu</h1>
+    <motion.div
+      className="space-y-4"
+      variants={stagger}
+      initial="hidden"
+      animate="show"
+    >
+      <motion.h1 variants={fadeUp} className="text-2xl font-bold text-text">
+        Browse Menu
+      </motion.h1>
 
-      <HallSelector halls={halls} selectedId={selectedHall} onSelect={setSelectedHall} />
-      <DatePicker selectedDate={selectedDate} onSelect={setSelectedDate} />
+      <motion.div variants={fadeUp}>
+        <HallSelector halls={halls} selectedId={selectedHall} onSelect={setSelectedHall} />
+      </motion.div>
+
+      <motion.div variants={fadeUp}>
+        <DatePicker selectedDate={selectedDate} onSelect={setSelectedDate} />
+      </motion.div>
 
       {availablePeriods.length > 0 && (
-        <MealPeriodTabs
-          periods={availablePeriods}
-          selected={selectedMeal}
-          onSelect={setSelectedMeal}
-        />
+        <motion.div variants={fadeUp}>
+          <MealPeriodTabs
+            periods={availablePeriods}
+            selected={selectedMeal}
+            onSelect={setSelectedMeal}
+          />
+        </motion.div>
       )}
 
-      <Card className="p-4">
-        {menuLoading ? (
-          <div className="flex justify-center py-8">
-            <Spinner />
-          </div>
-        ) : menuItems.length === 0 ? (
-          <p className="text-sm text-text-muted text-center py-8">
-            No menu items found for this date and meal period.
-            {"\n"}Menu data is populated via the ingestion system.
-          </p>
-        ) : (
-          menuItems.map((item) => (
-            <MenuItemCard
-              key={item.id}
-              item={item}
-              onAdd={setAddItem}
-            />
-          ))
-        )}
-      </Card>
+      <motion.div variants={fadeUp}>
+        <Card className="p-4">
+          {menuLoading ? (
+            <div>
+              {[1, 2, 3, 4, 5].map((i) => (
+                <MenuItemSkeleton key={i} />
+              ))}
+            </div>
+          ) : menuItems.length === 0 ? (
+            <div className="text-center py-12">
+              <div className="text-4xl mb-3">🍽️</div>
+              <p className="text-sm font-medium text-text mb-1">No menu items yet</p>
+              <p className="text-xs text-text-muted max-w-[240px] mx-auto">
+                Menu data updates daily. Try selecting a different date or dining hall.
+              </p>
+            </div>
+          ) : (
+            menuItems.map((item, i) => (
+              <MenuItemCard
+                key={item.id}
+                item={item}
+                onAdd={setAddItem}
+                index={i}
+              />
+            ))
+          )}
+        </Card>
+      </motion.div>
 
       {addItem && (
         <AddToLogModal
@@ -254,6 +297,6 @@ export default function MenuPage() {
           onAdd={handleAddToLog}
         />
       )}
-    </div>
+    </motion.div>
   );
 }

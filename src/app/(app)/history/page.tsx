@@ -1,17 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { DEMO_USER_ID } from "@/lib/constants";
 import { todayString, addDays, formatDateDisplay } from "@/lib/utils/dates";
 import { computeDailyTotals } from "@/lib/utils/macros";
 import Card from "@/components/ui/Card";
-import Spinner from "@/components/ui/Spinner";
+import { CardSkeleton } from "@/components/ui/Skeleton";
 import MealSection from "@/components/dashboard/MealSection";
 import EditLogItemModal from "@/components/log/EditLogItemModal";
 import type { MealLogItem, MealPeriod } from "@/lib/types/nutrition";
 
 const MEAL_SECTIONS: MealPeriod[] = ["breakfast", "lunch", "dinner", "snack"];
+
+const stagger = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+};
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0 },
+};
 
 export default function HistoryPage() {
   const [selectedDate, setSelectedDate] = useState(addDays(todayString(), -1));
@@ -107,75 +118,119 @@ export default function HistoryPage() {
   const dates = Array.from({ length: 7 }, (_, i) => addDays(todayString(), -(i + 1)));
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">History</h1>
+    <motion.div
+      className="space-y-4"
+      variants={stagger}
+      initial="hidden"
+      animate="show"
+    >
+      <motion.h1 variants={fadeUp} className="text-2xl font-bold text-text">
+        History
+      </motion.h1>
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 scrollbar-hide">
-        {dates.map((d) => (
-          <button
-            key={d}
-            onClick={() => setSelectedDate(d)}
-            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
-              d === selectedDate
-                ? "bg-primary text-white border-primary"
-                : "bg-card border-border text-text hover:border-primary/40"
-            }`}
+      <motion.div variants={fadeUp} className="flex gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 scrollbar-hide">
+        {dates.map((d) => {
+          const active = d === selectedDate;
+          return (
+            <motion.button
+              key={d}
+              onClick={() => setSelectedDate(d)}
+              whileTap={{ scale: 0.95 }}
+              className={`relative flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                active
+                  ? "text-white"
+                  : "text-text-muted hover:text-text hover:bg-bg-warm"
+              }`}
+            >
+              {active && (
+                <motion.div
+                  layoutId="historyDatePill"
+                  className="absolute inset-0 bg-primary rounded-full"
+                  transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+                />
+              )}
+              <span className="relative z-10">{formatDateDisplay(d)}</span>
+            </motion.button>
+          );
+        })}
+      </motion.div>
+
+      <AnimatePresence mode="wait">
+        {loading ? (
+          <motion.div
+            key="loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="space-y-3"
           >
-            {formatDateDisplay(d)}
-          </button>
-        ))}
-      </div>
+            <CardSkeleton />
+            <CardSkeleton />
+          </motion.div>
+        ) : items.length === 0 ? (
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+          >
+            <Card className="p-8 text-center">
+              <div className="text-4xl mb-3">📋</div>
+              <p className="text-sm font-medium text-text mb-1">No log for this day</p>
+              <p className="text-xs text-text-muted">
+                {formatDateDisplay(selectedDate)}
+              </p>
+            </Card>
+          </motion.div>
+        ) : (
+          <motion.div
+            key={selectedDate}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="space-y-3"
+          >
+            <Card className="p-5">
+              <div className="grid grid-cols-4 text-center gap-2">
+                <div>
+                  <div className="text-xl font-bold text-text">{Math.round(totals.calories)}</div>
+                  <div className="text-xs text-text-muted font-medium">kcal</div>
+                </div>
+                <div>
+                  <div className="text-xl font-bold text-protein">{Math.round(totals.proteinG)}g</div>
+                  <div className="text-xs text-text-muted font-medium">protein</div>
+                </div>
+                <div>
+                  <div className="text-xl font-bold text-carbs">{Math.round(totals.carbsG)}g</div>
+                  <div className="text-xs text-text-muted font-medium">carbs</div>
+                </div>
+                <div>
+                  <div className="text-xl font-bold text-fat">{Math.round(totals.fatG)}g</div>
+                  <div className="text-xs text-text-muted font-medium">fat</div>
+                </div>
+              </div>
+            </Card>
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <Spinner />
-        </div>
-      ) : items.length === 0 ? (
-        <Card className="p-6 text-center">
-          <p className="text-sm text-text-muted">No log for {formatDateDisplay(selectedDate)}</p>
-        </Card>
-      ) : (
-        <>
-          <Card className="p-4">
-            <div className="grid grid-cols-4 text-center text-xs">
-              <div>
-                <div className="text-lg font-bold">{Math.round(totals.calories)}</div>
-                <div className="text-text-muted">kcal</div>
+            <Card className="p-5">
+              <div className="divide-y divide-border-light">
+                {MEAL_SECTIONS.map((mp) => {
+                  const sectionItems = items.filter((i) => i.mealPeriod === mp);
+                  if (sectionItems.length === 0) return null;
+                  return (
+                    <MealSection
+                      key={mp}
+                      mealPeriod={mp}
+                      items={sectionItems}
+                      onEdit={setEditItem}
+                      onDelete={handleDelete}
+                    />
+                  );
+                })}
               </div>
-              <div>
-                <div className="text-lg font-bold text-protein">{Math.round(totals.proteinG)}g</div>
-                <div className="text-text-muted">protein</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold text-carbs">{Math.round(totals.carbsG)}g</div>
-                <div className="text-text-muted">carbs</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold text-fat">{Math.round(totals.fatG)}g</div>
-                <div className="text-text-muted">fat</div>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="p-4">
-            <div className="divide-y divide-border">
-              {MEAL_SECTIONS.map((mp) => {
-                const sectionItems = items.filter((i) => i.mealPeriod === mp);
-                if (sectionItems.length === 0) return null;
-                return (
-                  <MealSection
-                    key={mp}
-                    mealPeriod={mp}
-                    items={sectionItems}
-                    onEdit={setEditItem}
-                    onDelete={handleDelete}
-                  />
-                );
-              })}
-            </div>
-          </Card>
-        </>
-      )}
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {editItem && (
         <EditLogItemModal
@@ -184,6 +239,6 @@ export default function HistoryPage() {
           onSave={handleSaveEdit}
         />
       )}
-    </div>
+    </motion.div>
   );
 }

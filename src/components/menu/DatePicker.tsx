@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { addDays, formatDateDisplay, isToday } from "@/lib/utils/dates";
 
 interface DatePickerProps {
@@ -16,17 +17,25 @@ export default function DatePicker({ selectedDate, onSelect }: DatePickerProps) 
         const active = d === selectedDate;
         const today = isToday(d);
         return (
-          <button
+          <motion.button
             key={d}
             onClick={() => onSelect(d)}
-            className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
+            whileTap={{ scale: 0.95 }}
+            className={`relative flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
               active
-                ? "bg-primary text-white border-primary"
-                : "bg-card border-border text-text hover:border-primary/40"
+                ? "text-white"
+                : "text-text-muted hover:text-text hover:bg-bg-warm"
             }`}
           >
-            {today ? "Today" : formatDateDisplay(d)}
-          </button>
+            {active && (
+              <motion.div
+                layoutId="datePill"
+                className="absolute inset-0 bg-primary rounded-full"
+                transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+              />
+            )}
+            <span className="relative z-10">{today ? "Today" : formatDateDisplay(d)}</span>
+          </motion.button>
         );
       })}
     </div>

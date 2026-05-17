@@ -1,11 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/lib/supabase/client";
 import { DEMO_USER_ID } from "@/lib/constants";
 import Card from "@/components/ui/Card";
-import Spinner from "@/components/ui/Spinner";
+import { CardSkeleton } from "@/components/ui/Skeleton";
 import type { DiningHall } from "@/lib/types/nutrition";
+
+const stagger = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.1 } },
+};
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0 },
+};
 
 export default function SettingsPage() {
   const [calorieTarget, setCalorieTarget] = useState("");
@@ -98,8 +109,10 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-20">
-        <Spinner className="h-8 w-8" />
+      <div className="space-y-4">
+        <div className="h-7 w-24 animate-shimmer rounded-lg" />
+        <CardSkeleton />
+        <CardSkeleton />
       </div>
     );
   }
@@ -107,88 +120,149 @@ export default function SettingsPage() {
   if (error) {
     return (
       <Card className="p-6 text-center m-4">
-        <p className="text-red-500 font-medium mb-2">Connection Error</p>
+        <p className="text-red-400 font-medium mb-2">Connection Error</p>
         <p className="text-sm text-text-muted">{error}</p>
       </Card>
     );
   }
 
+  const inputClass =
+    "w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-sm text-text " +
+    "placeholder:text-text-light focus:outline-none focus:ring-2 focus:ring-primary/20 " +
+    "focus:border-primary transition-all";
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Settings</h1>
+    <motion.div
+      className="space-y-5"
+      variants={stagger}
+      initial="hidden"
+      animate="show"
+    >
+      <motion.h1 variants={fadeUp} className="text-2xl font-bold text-text">
+        Settings
+      </motion.h1>
 
-      <Card className="p-5">
-        <form onSubmit={handleSave} className="space-y-4">
-          <h2 className="font-semibold">Daily Goals</h2>
+      <form onSubmit={handleSave} className="space-y-5">
+        <motion.div variants={fadeUp}>
+          <Card className="p-5">
+            <div className="flex items-center gap-2.5 mb-4">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center text-sm">
+                🎯
+              </div>
+              <h2 className="font-semibold text-base text-text">Daily Goals</h2>
+            </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium mb-1">Calories (kcal)</label>
-              <input
-                type="number"
-                value={calorieTarget}
-                onChange={(e) => setCalorieTarget(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                placeholder="2000"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1.5 uppercase tracking-wide">
+                  Calories
+                </label>
+                <input
+                  type="number"
+                  value={calorieTarget}
+                  onChange={(e) => setCalorieTarget(e.target.value)}
+                  className={inputClass}
+                  placeholder="2000"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1.5 uppercase tracking-wide">
+                  Protein (g)
+                </label>
+                <input
+                  type="number"
+                  value={proteinTarget}
+                  onChange={(e) => setProteinTarget(e.target.value)}
+                  className={inputClass}
+                  placeholder="150"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1.5 uppercase tracking-wide">
+                  Carbs (g)
+                </label>
+                <input
+                  type="number"
+                  value={carbsTarget}
+                  onChange={(e) => setCarbsTarget(e.target.value)}
+                  className={inputClass}
+                  placeholder="250"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1.5 uppercase tracking-wide">
+                  Fat (g)
+                </label>
+                <input
+                  type="number"
+                  value={fatTarget}
+                  onChange={(e) => setFatTarget(e.target.value)}
+                  className={inputClass}
+                  placeholder="65"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Protein (g)</label>
-              <input
-                type="number"
-                value={proteinTarget}
-                onChange={(e) => setProteinTarget(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                placeholder="150"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Carbs (g)</label>
-              <input
-                type="number"
-                value={carbsTarget}
-                onChange={(e) => setCarbsTarget(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                placeholder="250"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Fat (g)</label>
-              <input
-                type="number"
-                value={fatTarget}
-                onChange={(e) => setFatTarget(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-border bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                placeholder="65"
-              />
-            </div>
-          </div>
+          </Card>
+        </motion.div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Default Dining Hall</label>
-            <select
-              value={defaultHall}
-              onChange={(e) => setDefaultHall(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-            >
-              <option value="">Select a hall</option>
-              {halls.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name} ({h.college})
-                </option>
-              ))}
-            </select>
-          </div>
+        <motion.div variants={fadeUp}>
+          <Card className="p-5">
+            <div className="flex items-center gap-2.5 mb-4">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent/10 to-accent/5 flex items-center justify-center text-sm">
+                🏫
+              </div>
+              <h2 className="font-semibold text-base text-text">Preferences</h2>
+            </div>
 
-          <button
+            <div>
+              <label className="block text-xs font-semibold text-text-muted mb-1.5 uppercase tracking-wide">
+                Default Dining Hall
+              </label>
+              <select
+                value={defaultHall}
+                onChange={(e) => setDefaultHall(e.target.value)}
+                className={inputClass}
+              >
+                <option value="">Select a hall</option>
+                {halls.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name} ({h.college})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </Card>
+        </motion.div>
+
+        <motion.div variants={fadeUp}>
+          <motion.button
             type="submit"
             disabled={saving}
-            className="w-full bg-primary text-white py-2.5 rounded-lg font-medium hover:bg-primary-dark transition-colors disabled:opacity-50"
+            whileTap={{ scale: 0.98 }}
+            className={`w-full py-3 rounded-xl font-semibold text-sm transition-all shadow-sm ${
+              saved
+                ? "bg-accent text-white"
+                : "bg-primary text-white hover:bg-primary-dark"
+            } disabled:opacity-50`}
           >
-            {saving ? "Saving..." : saved ? "Saved!" : "Save goals"}
-          </button>
-        </form>
-      </Card>
-    </div>
+            <AnimatePresence mode="wait">
+              {saving ? (
+                <motion.span key="saving" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  Saving...
+                </motion.span>
+              ) : saved ? (
+                <motion.span key="saved" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
+                  ✓ Saved!
+                </motion.span>
+              ) : (
+                <motion.span key="save" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  Save goals
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </motion.button>
+        </motion.div>
+      </form>
+    </motion.div>
   );
 }

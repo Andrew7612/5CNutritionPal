@@ -1,4 +1,3 @@
-import * as cheerio from "cheerio";
 import type { DiningHallConfig, ParsedMenuItem } from "../types";
 import type { MealPeriod } from "@/lib/types/nutrition";
 import { fetchWithRetry, formatDateParam } from "../utils/http";
@@ -7,19 +6,11 @@ import { cleanItemName, parseNumber } from "../utils/normalize";
 /**
  * Bon Appétit parser for CMC Collins, Pitzer McConnell, Scripps Malott.
  *
- * Strategy:
- * 1. Scrape the HTML page from the cafe site for the given date
- * 2. Parse meal periods, stations, and items from the DOM
- * 3. Extract calorie annotations and nutrition info where available
- *
- * The BA sites organize menus by meal period (tabs) and station (headers).
- * Items with nutrition show "### cal." next to the name. Detailed nutrition
- * is available via a click-expand panel per item.
- *
- * NOTE: BA site structure may change. If scraping breaks, check:
- * - Whether the site switched to a new SPA framework
- * - Whether HTML class names for menu items changed
- * - Whether items are now loaded via XHR instead of SSR
+ * Extracts menu data from the embedded `Bamco.menu_items` and
+ * `Bamco.dayparts` JSON objects that Bon Appétit sites render
+ * inline in the HTML. These contain full item metadata including
+ * nutrition details, dietary icons, station assignments, and
+ * meal period (daypart) mappings.
  */
 
 const MEAL_PERIOD_MAP: Record<string, MealPeriod> = {
@@ -39,6 +30,99 @@ function guessMealPeriod(label: string): MealPeriod {
   return "lunch";
 }
 
+interface BamcoNutritionDetails {
+  calories?: { value: string };
+  servingSize?: { value: string; unit: string };
+  fatContent?: { value: string };
+  proteinContent?: { value: string };
+  carbohydrateContent?: { value: string };
+  fiberContent?: { value: string };
+  sodiumContent?: { value: string };
+}
+
+interface BamcoItem {
+  id: string;
+  label: string;
+  description?: string;
+  station?: string;
+  station_id?: string;
+  cor_icon?: Record<string, string>;
+  nutrition?: { kcal?: string };
+  nutrition_details?: BamcoNutritionDetails;
+  nutrition_link?: string;
+}
+
+interface BamcoStation {
+  id: string;
+  label: string;
+  items: string[];
+}
+
+interface BamcoDaypart {
+  id: string;
+  label: string;
+  starttime: string;
+  endtime: string;
+  stations: BamcoStation[];
+}
+
+function extractBamcoJson(html: string): {
+  items: Record<string, BamcoItem>;
+  dayparts: Record<string, BamcoDaypart>;
+} | null {
+  const items: Record<string, BamcoItem> = {};
+  const dayparts: Record<string, BamcoDaypart> = {};
+
+  const itemsMatch = html.match(/Bamco\.menu_items\s*=\s*(\{.+?\});\s*\n/);
+  if (!itemsMatch) return null;
+
+  try {
+    Object.assign(items, JSON.parse(itemsMatch[1]));
+  } catch {
+    return null;
+  }
+
+  const daypartRegex = /Bamco\.dayparts\['(\d+)'\]\s*=\s*(\{.+?\});\s*\n/g;
+  let dpMatch;
+  while ((dpMatch = daypartRegex.exec(html)) !== null) {
+    try {
+      dayparts[dpMatch[1]] = JSON.parse(dpMatch[2]);
+    } catch {
+      continue;
+    }
+  }
+
+  if (Object.keys(items).length === 0) return null;
+  return { items, dayparts };
+}
+
+function parseNutritionValue(val: string | undefined): number | null {
+  if (!val) return null;
+  const cleaned = val.replace(/[<>]/g, "").trim();
+  return parseNumber(cleaned);
+}
+
+function extractDietaryFlags(corIcon: Record<string, string> | undefined): string[] {
+  if (!corIcon) return [];
+  const flags: string[] = [];
+  for (const label of Object.values(corIcon)) {
+    const lower = label.toLowerCase();
+    if (lower.includes("vegan")) flags.push("vegan");
+    else if (lower.includes("vegetarian")) flags.push("vegetarian");
+    if (lower.includes("gluten")) flags.push("gluten_free");
+  }
+  return flags;
+}
+
+function cleanStationName(raw: string | undefined): string | null {
+  if (!raw) return null;
+  return raw
+    .replace(/<[^>]*>/g, "")
+    .replace(/^@/, "")
+    .trim()
+    .toLowerCase() || null;
+}
+
 export async function parseBonAppetit(
   config: DiningHallConfig,
   date: Date
@@ -47,8 +131,8 @@ export async function parseBonAppetit(
   const items: ParsedMenuItem[] = [];
 
   try {
-    // BA cafe sites accept a date query parameter
-    const url = `${config.sourceUrl}?date=${dateStr}`;
+    const url = `${config.sourceUrl.replace(/\/$/, "")}/${dateStr}/`;
+    console.log(`[bon-appetit] Fetching ${url}`);
     const response = await fetchWithRetry(url);
     if (!response.ok) {
       console.error(`[bon-appetit] Failed to fetch ${url}: ${response.status}`);
@@ -56,171 +140,78 @@ export async function parseBonAppetit(
     }
 
     const html = await response.text();
-    const $ = cheerio.load(html);
+    const bamco = extractBamcoJson(html);
 
-    // BA sites organize by meal period sections. Each section has a
-    // header with the meal name and station sub-sections.
-    // The exact selectors depend on the current BA template version.
+    if (!bamco) {
+      console.warn(
+        `[bon-appetit] No embedded Bamco JSON found for ${config.name}. ` +
+        `The site may use a newer template that loads menus via AJAX.`
+      );
+      return [];
+    }
 
-    // Approach: find all day-part sections
-    $(".site-panel--daypart, [id*='daypart'], .c-tab__content").each((_i, section) => {
-      const $section = $(section);
+    console.log(
+      `[bon-appetit] ${config.name}: found ${Object.keys(bamco.items).length} items, ` +
+      `${Object.keys(bamco.dayparts).length} dayparts`
+    );
 
-      // Try to get the meal period from the section header or tab label
-      const sectionLabel =
-        $section.find("h2, h3, .site-panel__daypart-title").first().text() ||
-        $section.attr("id") ||
-        "";
-      const mealPeriod = guessMealPeriod(sectionLabel);
-
-      // Find stations within this meal period
-      let currentStation: string | null = null;
-
-      $section
-        .find(".site-panel--station, h3, h4, .station-title, .c-tab-station")
-        .each((_j, stationEl) => {
-          const tag = $(stationEl).prop("tagName")?.toLowerCase();
-          if (tag === "h3" || tag === "h4" || $(stationEl).hasClass("station-title")) {
-            currentStation = $(stationEl).text().trim().toLowerCase() || null;
-            return;
+    const itemDaypartMap = new Map<string, { mealPeriod: MealPeriod; stationLabel: string }>();
+    for (const dp of Object.values(bamco.dayparts)) {
+      const mealPeriod = guessMealPeriod(dp.label);
+      for (const station of dp.stations) {
+        for (const itemId of station.items) {
+          if (!itemDaypartMap.has(itemId)) {
+            itemDaypartMap.set(itemId, { mealPeriod, stationLabel: station.label });
           }
-
-          const stationName =
-            $(stationEl).find("h3, h4, .station-title").first().text().trim().toLowerCase() ||
-            currentStation;
-
-          // Find menu items within this station
-          $(stationEl)
-            .find(".site-panel__daypart-item, .h-menuitem, .site-panel--item, button[data-item-id]")
-            .each((_k, itemEl) => {
-              const $item = $(itemEl);
-              const name = cleanItemName(
-                $item.find(".h-menuitem-name, .site-panel__daypart-item-title, .c-menu-item__name").first().text() ||
-                  $item.text()
-              );
-
-              if (!name || name.length < 2) return;
-
-              // Extract calories if shown inline
-              const calText = $item.find(".c-menu-item__calories, .site-panel__daypart-item-calories").text();
-              const calMatch = calText.match(/(\d+)\s*cal/i);
-              const calories = calMatch ? parseNumber(calMatch[1]) : null;
-
-              // Check for dietary flags
-              const flags: string[] = [];
-              if ($item.find("[class*='vegetarian'], [alt*='vegetarian']").length) flags.push("vegetarian");
-              if ($item.find("[class*='vegan'], [alt*='vegan']").length) flags.push("vegan");
-              if ($item.find("[class*='gluten'], [alt*='gluten']").length) flags.push("gluten_free");
-
-              // Description from ingredients if available
-              const desc = $item.find(".site-panel__daypart-item-description, .c-menu-item__description").text().trim() || null;
-
-              const externalId = $item.attr("data-item-id") || null;
-
-              items.push({
-                name,
-                station: stationName || null,
-                mealPeriod,
-                description: desc,
-                dietaryFlags: flags,
-                nutrition: {
-                  servingLabel: "1 serving",
-                  calories,
-                  proteinG: null,
-                  carbsG: null,
-                  fatG: null,
-                  fiberG: null,
-                  sodiumMg: null,
-                  sourceType: calories != null ? "official" : "unavailable",
-                },
-                externalId,
-              });
-            });
-        });
-
-      // Fallback: if no station structure found, try finding items directly
-      if (items.filter((i) => i.mealPeriod === mealPeriod).length === 0) {
-        $section.find("button[data-item-id], .site-panel__daypart-item, .h-menuitem").each((_j, itemEl) => {
-          const $item = $(itemEl);
-          const name = cleanItemName(
-            $item.find(".h-menuitem-name, .site-panel__daypart-item-title").first().text() ||
-              $item.text()
-          );
-          if (!name || name.length < 2) return;
-
-          const calText = $item.text();
-          const calMatch = calText.match(/(\d+)\s*cal/i);
-          const calories = calMatch ? parseNumber(calMatch[1]) : null;
-
-          items.push({
-            name,
-            station: null,
-            mealPeriod,
-            description: null,
-            dietaryFlags: [],
-            nutrition: {
-              servingLabel: "1 serving",
-              calories,
-              proteinG: null,
-              carbsG: null,
-              fatG: null,
-              fiberG: null,
-              sodiumMg: null,
-              sourceType: calories != null ? "official" : "unavailable",
-            },
-            externalId: $item.attr("data-item-id") || null,
-          });
-        });
+        }
       }
-    });
+    }
 
-    // If the section-based approach didn't find anything, try a flatter parse.
-    // Some BA sites render all items in a single flat list with meal period labels
-    // as h2/h3 headings.
-    if (items.length === 0) {
-      let currentMeal: MealPeriod = "lunch";
-      let currentStation: string | null = null;
+    for (const [itemId, item] of Object.entries(bamco.items)) {
+      const name = cleanItemName(item.label);
+      if (!name || name.length < 2) continue;
 
-      $("h2, h3, h4, .site-panel__daypart-item, .h-menuitem, [class*='menu-item']").each((_i, el) => {
-        const $el = $(el);
-        const tag = $el.prop("tagName")?.toLowerCase();
+      const mapping = itemDaypartMap.get(itemId);
+      const mealPeriod = mapping?.mealPeriod ?? "lunch";
+      const stationFromDaypart = mapping?.stationLabel ?? null;
+      const station = cleanStationName(item.station) ?? stationFromDaypart;
 
-        if (tag === "h2") {
-          const text = $el.text().trim();
-          if (MEAL_PERIOD_MAP[text.toLowerCase()]) {
-            currentMeal = guessMealPeriod(text);
-          }
-          return;
-        }
-        if (tag === "h3") {
-          currentStation = $el.text().trim().toLowerCase() || null;
-          return;
-        }
+      const nd = item.nutrition_details;
+      const hasDetails = nd && Object.keys(nd).length > 0;
 
-        const name = cleanItemName($el.text().split("\n")[0]);
-        if (!name || name.length < 2) return;
+      const calories = hasDetails
+        ? parseNutritionValue(nd?.calories?.value)
+        : parseNumber(item.nutrition?.kcal);
+      const proteinG = hasDetails ? parseNutritionValue(nd?.proteinContent?.value) : null;
+      const carbsG = hasDetails ? parseNutritionValue(nd?.carbohydrateContent?.value) : null;
+      const fatG = hasDetails ? parseNutritionValue(nd?.fatContent?.value) : null;
+      const fiberG = hasDetails ? parseNutritionValue(nd?.fiberContent?.value) : null;
+      const sodiumMg = hasDetails ? parseNutritionValue(nd?.sodiumContent?.value) : null;
 
-        const calMatch = $el.text().match(/(\d+)\s*cal/i);
-        const calories = calMatch ? parseNumber(calMatch[1]) : null;
+      const servingSize = nd?.servingSize;
+      const servingLabel = servingSize
+        ? `${servingSize.value} ${servingSize.unit}`.trim()
+        : "1 serving";
 
-        items.push({
-          name,
-          station: currentStation,
-          mealPeriod: currentMeal,
-          description: null,
-          dietaryFlags: [],
-          nutrition: {
-            servingLabel: "1 serving",
-            calories,
-            proteinG: null,
-            carbsG: null,
-            fatG: null,
-            fiberG: null,
-            sodiumMg: null,
-            sourceType: calories != null ? "official" : "unavailable",
-          },
-          externalId: null,
-        });
+      const hasNutrition = calories != null || proteinG != null;
+
+      items.push({
+        name,
+        station,
+        mealPeriod,
+        description: item.description || null,
+        dietaryFlags: extractDietaryFlags(item.cor_icon),
+        nutrition: {
+          servingLabel,
+          calories,
+          proteinG,
+          carbsG,
+          fatG,
+          fiberG,
+          sodiumMg,
+          sourceType: hasNutrition ? "official" : "unavailable",
+        },
+        externalId: itemId,
       });
     }
   } catch (err) {

@@ -12,10 +12,13 @@ const PROVIDER_PARSERS: Record<string, ProviderParser> = {
 
 export interface IngestionResult {
   hall: string;
+  college: string;
+  provider: string;
   itemsFound: number;
   itemsUpserted: number;
   instancesCreated: number;
   errors: string[];
+  durationMs: number;
 }
 
 export async function runIngestion(
@@ -34,9 +37,11 @@ export async function runIngestion(
     return [];
   }
 
+  console.log(`[ingestion] Starting ingestion for ${halls.length} halls on ${date.toLocaleDateString("en-CA")}`);
   const results: IngestionResult[] = [];
 
   for (const hall of halls) {
+    const start = Date.now();
     const config: DiningHallConfig = {
       id: hall.id,
       name: hall.name,
@@ -48,50 +53,62 @@ export async function runIngestion(
 
     const result: IngestionResult = {
       hall: hall.name,
+      college: hall.college,
+      provider: hall.provider,
       itemsFound: 0,
       itemsUpserted: 0,
       instancesCreated: 0,
       errors: [],
+      durationMs: 0,
     };
 
     const parser = PROVIDER_PARSERS[hall.provider];
     if (!parser) {
       result.errors.push(`No parser for provider: ${hall.provider}`);
+      result.durationMs = Date.now() - start;
       results.push(result);
       continue;
     }
 
     try {
-      console.log(`[ingestion] Parsing ${hall.name} (${hall.provider})...`);
+      console.log(`[ingestion] Parsing ${hall.name} (${hall.college}, ${hall.provider})...`);
       const parsedItems = await parser(config, date);
       result.itemsFound = parsedItems.length;
 
       if (parsedItems.length === 0) {
         result.errors.push("No items parsed from source");
+        result.durationMs = Date.now() - start;
         results.push(result);
         continue;
       }
 
-      // Upsert menu items and create instances
       for (const parsed of parsedItems) {
         try {
           await upsertMenuItem(supabase, hall.id, parsed, date);
           result.itemsUpserted++;
         } catch (err) {
-          result.errors.push(`Failed to upsert "${parsed.name}": ${err}`);
+          const msg = err instanceof Error ? err.message : String(err);
+          result.errors.push(`Failed to upsert "${parsed.name}": ${msg}`);
         }
       }
 
       result.instancesCreated = result.itemsUpserted;
     } catch (err) {
-      result.errors.push(`Parser error: ${err}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      result.errors.push(`Parser error: ${msg}`);
     }
 
+    result.durationMs = Date.now() - start;
     results.push(result);
     console.log(
-      `[ingestion] ${hall.name}: found=${result.itemsFound} upserted=${result.itemsUpserted} errors=${result.errors.length}`
+      `[ingestion] ${hall.name}: found=${result.itemsFound} upserted=${result.itemsUpserted} ` +
+      `errors=${result.errors.length} (${result.durationMs}ms)`
     );
   }
+
+  const totalFound = results.reduce((s, r) => s + r.itemsFound, 0);
+  const totalUpserted = results.reduce((s, r) => s + r.itemsUpserted, 0);
+  console.log(`[ingestion] Complete: ${totalFound} found, ${totalUpserted} upserted across ${results.length} halls`);
 
   return results;
 }
@@ -104,7 +121,6 @@ async function upsertMenuItem(
 ): Promise<void> {
   const dateStr = date.toLocaleDateString("en-CA");
 
-  // Upsert the menu item
   const { data: menuItem, error: itemError } = await supabase
     .from("menu_items")
     .upsert(
@@ -126,7 +142,6 @@ async function upsertMenuItem(
     throw new Error(`menu_items upsert failed: ${itemError?.message}`);
   }
 
-  // Upsert nutrition facts
   const n = parsed.nutrition;
   await supabase.from("nutrition_facts").upsert(
     {
@@ -144,7 +159,6 @@ async function upsertMenuItem(
     { onConflict: "menu_item_id" }
   );
 
-  // Create menu instance for the date + meal period (ignore conflict = already exists)
   await supabase.from("menu_instances").upsert(
     {
       menu_item_id: menuItem.id,

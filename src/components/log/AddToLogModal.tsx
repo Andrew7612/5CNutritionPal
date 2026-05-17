@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import type { MenuItem, MealPeriod, NutritionSourceType } from "@/lib/types/nutrition";
 import { MEAL_PERIOD_LABELS } from "@/lib/types/nutrition";
 import NutritionBadge from "@/components/ui/Badge";
@@ -51,91 +52,129 @@ export default function AddToLogModal({ item, onClose, onAdd }: AddToLogModalPro
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center">
-      <div className="bg-card w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
-        <div className="flex justify-between items-start">
-          <div>
-            <h3 className="font-semibold text-lg">{item.name}</h3>
-            {item.station && (
-              <p className="text-sm text-text-muted capitalize">{item.station}</p>
-            )}
-          </div>
-          <button onClick={onClose} className="text-text-muted hover:text-text text-xl leading-none">&times;</button>
-        </div>
-
-        {n && (
-          <div className="flex items-center gap-2">
-            <NutritionBadge sourceType={n.sourceType} />
-            <span className="text-xs text-text-muted">{n.servingLabel}</span>
-          </div>
-        )}
-
-        <div>
-          <label className="block text-sm font-medium mb-2">Servings</label>
-          <div className="flex gap-2 flex-wrap">
-            {QTY_OPTIONS.map((q) => (
-              <button
-                key={q}
-                onClick={() => setQty(q)}
-                className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
-                  qty === q
-                    ? "bg-primary text-white border-primary"
-                    : "border-border hover:border-primary/40"
-                }`}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-2">Meal</label>
-          <div className="flex gap-2 flex-wrap">
-            {LOG_PERIODS.map((p) => (
-              <button
-                key={p}
-                onClick={() => setMeal(p)}
-                className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
-                  meal === p
-                    ? "bg-primary text-white border-primary"
-                    : "border-border hover:border-primary/40"
-                }`}
-              >
-                {MEAL_PERIOD_LABELS[p]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {n && n.sourceType !== "unavailable" && (
-          <div className="bg-gray-50 rounded-lg p-3 grid grid-cols-4 gap-2 text-center text-xs">
-            <div>
-              <div className="font-semibold text-base">{scaledCal ?? "—"}</div>
-              <div className="text-text-muted">kcal</div>
-            </div>
-            <div>
-              <div className="font-semibold text-base text-protein">{scaledP ?? "—"}</div>
-              <div className="text-text-muted">protein</div>
-            </div>
-            <div>
-              <div className="font-semibold text-base text-carbs">{scaledC ?? "—"}</div>
-              <div className="text-text-muted">carbs</div>
-            </div>
-            <div>
-              <div className="font-semibold text-base text-fat">{scaledF ?? "—"}</div>
-              <div className="text-text-muted">fat</div>
-            </div>
-          </div>
-        )}
-
-        <button
-          onClick={handleSubmit}
-          className="w-full bg-primary text-white py-2.5 rounded-lg font-medium hover:bg-primary-dark transition-colors"
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center"
+        onClick={onClose}
+      >
+        <motion.div
+          initial={{ y: 100, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 100, opacity: 0 }}
+          transition={{ type: "spring", bounce: 0.15 }}
+          className="bg-card w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-5 max-h-[85vh] overflow-y-auto"
+          onClick={(e) => e.stopPropagation()}
         >
-          Add to log
-        </button>
-      </div>
-    </div>
+          <div className="flex justify-between items-start">
+            <div>
+              <h3 className="font-bold text-lg text-text">{item.name}</h3>
+              {item.station && (
+                <p className="text-sm text-text-muted capitalize">{item.station}</p>
+              )}
+            </div>
+            <button onClick={onClose} className="text-text-light hover:text-text text-xl leading-none p-1 -mr-1">
+              ✕
+            </button>
+          </div>
+
+          {n && (
+            <div className="flex items-center gap-2">
+              <NutritionBadge sourceType={n.sourceType} />
+              <span className="text-xs text-text-muted">{n.servingLabel}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-text-muted mb-2 uppercase tracking-wide">
+              Servings
+            </label>
+            <div className="flex gap-2 flex-wrap">
+              {QTY_OPTIONS.map((q) => (
+                <motion.button
+                  key={q}
+                  onClick={() => setQty(q)}
+                  whileTap={{ scale: 0.95 }}
+                  className={`relative px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+                    qty === q
+                      ? "text-white"
+                      : "border border-border hover:border-primary/30 text-text"
+                  }`}
+                >
+                  {qty === q && (
+                    <motion.div
+                      layoutId="qtyPill"
+                      className="absolute inset-0 bg-primary rounded-xl"
+                      transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+                    />
+                  )}
+                  <span className="relative z-10">{q}</span>
+                </motion.button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-text-muted mb-2 uppercase tracking-wide">
+              Meal
+            </label>
+            <div className="flex gap-2 flex-wrap">
+              {LOG_PERIODS.map((p) => (
+                <motion.button
+                  key={p}
+                  onClick={() => setMeal(p)}
+                  whileTap={{ scale: 0.95 }}
+                  className={`relative px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+                    meal === p
+                      ? "text-white"
+                      : "border border-border hover:border-primary/30 text-text"
+                  }`}
+                >
+                  {meal === p && (
+                    <motion.div
+                      layoutId="mealPill"
+                      className="absolute inset-0 bg-primary rounded-xl"
+                      transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+                    />
+                  )}
+                  <span className="relative z-10">{MEAL_PERIOD_LABELS[p]}</span>
+                </motion.button>
+              ))}
+            </div>
+          </div>
+
+          {n && n.sourceType !== "unavailable" && (
+            <div className="bg-bg-warm rounded-2xl p-4 grid grid-cols-4 gap-2 text-center">
+              <div>
+                <div className="font-bold text-lg text-text">{scaledCal ?? "—"}</div>
+                <div className="text-xs text-text-muted font-medium">kcal</div>
+              </div>
+              <div>
+                <div className="font-bold text-lg text-protein">{scaledP ?? "—"}</div>
+                <div className="text-xs text-text-muted font-medium">protein</div>
+              </div>
+              <div>
+                <div className="font-bold text-lg text-carbs">{scaledC ?? "—"}</div>
+                <div className="text-xs text-text-muted font-medium">carbs</div>
+              </div>
+              <div>
+                <div className="font-bold text-lg text-fat">{scaledF ?? "—"}</div>
+                <div className="text-xs text-text-muted font-medium">fat</div>
+              </div>
+            </div>
+          )}
+
+          <motion.button
+            onClick={handleSubmit}
+            whileTap={{ scale: 0.98 }}
+            className="w-full bg-primary text-white py-3 rounded-xl font-semibold text-sm hover:bg-primary-dark transition-colors shadow-sm"
+          >
+            Add to log
+          </motion.button>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   );
 }

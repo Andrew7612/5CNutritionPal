@@ -1,26 +1,16 @@
-import * as cheerio from "cheerio";
 import type { DiningHallConfig, ParsedMenuItem } from "../types";
 import type { MealPeriod } from "@/lib/types/nutrition";
-import { fetchWithRetry, formatDateParam } from "../utils/http";
+import { fetchWithRetry } from "../utils/http";
 import { cleanItemName, parseNumber } from "../utils/normalize";
 
 /**
  * Sodexo parser for HMC Hoch-Shanahan Dining Commons.
  *
- * Strategy:
- * 1. Fetch the Sodexo page which renders menus client-side
- * 2. Look for embedded JSON data in script tags (Sodexo often embeds
- *    menu data as JSON for client-side hydration)
- * 3. Fallback to HTML parsing if embedded JSON is not found
- *
- * Sodexo provides full nutrition labels including calories, fat, protein,
- * carbs, fiber, and sodium per item.
- *
- * NOTE: Sodexo sites use a React SPA. The data may be loaded via:
- * - Embedded JSON in a <script> tag (window.__INITIAL_STATE__ or similar)
- * - XHR to an internal API (e.g., /api/menu/items?date=...)
- * If the initial HTML doesn't contain menu data, you'll need to find
- * the XHR endpoint by inspecting network requests in the browser.
+ * Extracts menu data from the `window.__PRELOADED_STATE__` JSON
+ * embedded in the Sodexo SPA shell. The preloaded state contains
+ * a `composition.subject.regions` array where the Menu fragment
+ * holds sections (meal periods) → groups (stations) → items with
+ * full nutrition information.
  */
 
 const SODEXO_MEAL_MAP: Record<string, MealPeriod> = {
@@ -30,50 +20,67 @@ const SODEXO_MEAL_MAP: Record<string, MealPeriod> = {
   dinner: "dinner",
 };
 
-interface SodexoMenuItem {
-  name?: string;
-  title?: string;
-  menuItemName?: string;
-  calories?: string | number;
-  fat?: string | number;
-  totalFat?: string | number;
-  protein?: string | number;
-  carbohydrates?: string | number;
-  totalCarbohydrates?: string | number;
-  fiber?: string | number;
-  dietaryFiber?: string | number;
-  sodium?: string | number;
-  servingSize?: string;
+interface SodexoItem {
   course?: string;
-  mealName?: string;
-  allergens?: string[];
+  meal?: string;
+  menuItemId?: number;
+  formalName?: string;
+  description?: string | null;
+  calories?: number | string | null;
+  fat?: number | string | null;
+  protein?: number | string | null;
+  carbohydrates?: number | string | null;
+  dietaryFiber?: number | string | null;
+  sodium?: number | string | null;
+  portionSize?: string | null;
+  portion?: string | null;
   isVegan?: boolean;
   isVegetarian?: boolean;
+  isPlantBased?: boolean;
 }
 
-function extractEmbeddedJson(html: string): SodexoMenuItem[] | null {
-  // Sodexo sites often embed menu data in script tags
-  const patterns = [
-    /window\.__INITIAL_STATE__\s*=\s*({[\s\S]*?});/,
-    /window\.__DATA__\s*=\s*({[\s\S]*?});/,
-    /"menuItems"\s*:\s*(\[[\s\S]*?\])/,
-    /"items"\s*:\s*(\[[\s\S]*?\])/,
-  ];
+interface SodexoSection {
+  name: string;
+  groups: { name: string; items: SodexoItem[] }[];
+}
 
-  for (const pattern of patterns) {
-    const match = html.match(pattern);
-    if (match) {
-      try {
-        const data = JSON.parse(match[1]);
-        if (Array.isArray(data)) return data;
-        if (data.menuItems) return data.menuItems;
-        if (data.items) return data.items;
-      } catch {
-        continue;
-      }
+function extractPreloadedState(html: string): SodexoSection[] | null {
+  const match = html.match(/window\.__PRELOADED_STATE__\s*=\s*(\{.+)/);
+  if (!match) return null;
+
+  const raw = match[1];
+  let depth = 0;
+  let end = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === "{") depth++;
+    else if (raw[i] === "}") depth--;
+    if (depth === 0) {
+      end = i + 1;
+      break;
     }
   }
+  if (end === 0) return null;
 
+  try {
+    const data = JSON.parse(raw.slice(0, end));
+    const regions = data?.composition?.subject?.regions;
+    if (!Array.isArray(regions)) return null;
+
+    for (const region of regions) {
+      const fragments = region?.fragments;
+      if (!Array.isArray(fragments)) continue;
+      for (const frag of fragments) {
+        if (frag?.type === "Menu" || frag?.content?.main?.sections) {
+          const sections = frag.content?.main?.sections;
+          if (Array.isArray(sections) && sections.length > 0) {
+            return sections;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[sodexo] Failed to parse __PRELOADED_STATE__:", err);
+  }
   return null;
 }
 
@@ -81,11 +88,11 @@ export async function parseSodexo(
   config: DiningHallConfig,
   date: Date
 ): Promise<ParsedMenuItem[]> {
-  const dateStr = formatDateParam(date);
   const items: ParsedMenuItem[] = [];
 
   try {
     const url = config.sourceUrl;
+    console.log(`[sodexo] Fetching ${url}`);
     const response = await fetchWithRetry(url);
     if (!response.ok) {
       console.error(`[sodexo] Failed to fetch ${url}: ${response.status}`);
@@ -93,116 +100,70 @@ export async function parseSodexo(
     }
 
     const html = await response.text();
+    const sections = extractPreloadedState(html);
 
-    // Try embedded JSON first
-    const jsonItems = extractEmbeddedJson(html);
-    if (jsonItems && jsonItems.length > 0) {
-      for (const item of jsonItems) {
-        const name = cleanItemName(
-          (item.name || item.title || item.menuItemName || "").toString()
-        );
-        if (!name || name.length < 2) continue;
-
-        const calories = parseNumber(item.calories);
-        const proteinG = parseNumber(item.protein);
-        const carbsG = parseNumber(item.carbohydrates ?? item.totalCarbohydrates);
-        const fatG = parseNumber(item.fat ?? item.totalFat);
-        const fiberG = parseNumber(item.fiber ?? item.dietaryFiber);
-        const sodiumMg = parseNumber(item.sodium);
-
-        const mealName = (item.mealName || item.course || "lunch").toString().toLowerCase();
-        const mealPeriod = SODEXO_MEAL_MAP[mealName] ?? "lunch";
-
-        const flags: string[] = [];
-        if (item.isVegan) flags.push("vegan");
-        if (item.isVegetarian) flags.push("vegetarian");
-
-        const hasNutrition = calories != null || proteinG != null;
-
-        items.push({
-          name,
-          station: (item.course || "").toString().toLowerCase() || null,
-          mealPeriod,
-          description: null,
-          dietaryFlags: flags,
-          nutrition: {
-            servingLabel: item.servingSize || "1 serving",
-            calories,
-            proteinG,
-            carbsG,
-            fatG,
-            fiberG,
-            sodiumMg,
-            sourceType: hasNutrition ? "official" : "unavailable",
-          },
-          externalId: null,
-        });
-      }
-      return items;
-    }
-
-    // Fallback: parse HTML structure
-    const $ = cheerio.load(html);
-
-    // Sodexo sites typically organize by meal period tabs
-    $(".accordionBody, .meal-period, [data-meal-name], .menu-category").each((_i, section) => {
-      const $section = $(section);
-      const mealLabel =
-        $section.attr("data-meal-name") ||
-        $section.prev("h2, h3, .accordionHeader").text() ||
-        "";
-      const mealPeriod = SODEXO_MEAL_MAP[mealLabel.toLowerCase().trim()] ?? "lunch";
-
-      $section.find(".menu-item, .menuItem, li, tr").each((_j, itemEl) => {
-        const $item = $(itemEl);
-        const name = cleanItemName(
-          $item.find(".menu-item-name, .item-name, td:first-child").text()
-        );
-        if (!name || name.length < 2) return;
-
-        // Sodexo often shows calories in a specific element
-        const calText =
-          $item.find(".menu-item-calories, .calories, td.calories").text();
-        const calMatch = calText.match(/(\d+)/);
-        const calories = calMatch ? parseNumber(calMatch[1]) : null;
-
-        // Check for diet icons
-        const flags: string[] = [];
-        const itemHtml = $item.html() || "";
-        if (itemHtml.includes("vegan") || itemHtml.includes("Vegan")) flags.push("vegan");
-        if (itemHtml.includes("vegetarian") || itemHtml.includes("Vegetarian")) flags.push("vegetarian");
-
-        items.push({
-          name,
-          station: null,
-          mealPeriod,
-          description: null,
-          dietaryFlags: flags,
-          nutrition: {
-            servingLabel: "1 serving",
-            calories,
-            proteinG: null,
-            carbsG: null,
-            fatG: null,
-            fiberG: null,
-            sodiumMg: null,
-            sourceType: calories != null ? "official" : "unavailable",
-          },
-          externalId: null,
-        });
-      });
-    });
-
-    // Additional fallback: look for nutrition calculator data
-    // The Sodexo nutrition calculator provides detailed macros per item
-    // but requires interaction. We capture what we can from static HTML.
-    if (items.length === 0) {
+    if (!sections || sections.length === 0) {
       console.warn(
-        `[sodexo] No items found via HTML parsing for ${config.name} on ${dateStr}. ` +
-          `This likely means the site loads data via JavaScript. ` +
-          `Consider using a headless browser or finding the XHR endpoint.`
+        `[sodexo] No preloaded menu data found for ${config.name}. ` +
+        `The site may have changed its data embedding approach.`
       );
+      return [];
     }
+
+    console.log(`[sodexo] ${config.name}: found ${sections.length} meal sections`);
+
+    for (const section of sections) {
+      const mealLabel = (section.name || "").toLowerCase().trim();
+      const mealPeriod = SODEXO_MEAL_MAP[mealLabel] ?? "lunch";
+
+      for (const group of section.groups || []) {
+        const station = (group.name || "").toLowerCase().trim() || null;
+
+        for (const item of group.items || []) {
+          const name = cleanItemName(item.formalName || "");
+          if (!name || name.length < 2) continue;
+
+          const calories = parseNumber(item.calories);
+          const proteinG = parseNumber(item.protein);
+          const carbsG = parseNumber(item.carbohydrates);
+          const fatG = parseNumber(item.fat);
+          const fiberG = parseNumber(item.dietaryFiber);
+          const sodiumMg = parseNumber(item.sodium);
+
+          const servingLabel = item.portionSize
+            ? `${item.portionSize}${item.portion ? " " + item.portion : ""}`
+            : "1 serving";
+
+          const flags: string[] = [];
+          if (item.isVegan) flags.push("vegan");
+          if (item.isVegetarian) flags.push("vegetarian");
+          if (item.isPlantBased) flags.push("plant_based");
+
+          const hasNutrition = calories != null || proteinG != null;
+
+          items.push({
+            name,
+            station,
+            mealPeriod,
+            description: item.description || null,
+            dietaryFlags: flags,
+            nutrition: {
+              servingLabel,
+              calories,
+              proteinG,
+              carbsG,
+              fatG,
+              fiberG,
+              sodiumMg,
+              sourceType: hasNutrition ? "official" : "unavailable",
+            },
+            externalId: item.menuItemId ? String(item.menuItemId) : null,
+          });
+        }
+      }
+    }
+
+    console.log(`[sodexo] ${config.name}: parsed ${items.length} total items`);
   } catch (err) {
     console.error(`[sodexo] Error parsing ${config.name}:`, err);
   }
