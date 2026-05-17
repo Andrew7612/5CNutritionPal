@@ -10,12 +10,12 @@ import type { DiningHall } from "@/lib/types/nutrition";
 
 const stagger = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.1 } },
+  show: { opacity: 1, transition: { staggerChildren: 0.12 } },
 };
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0 },
+  hidden: { opacity: 0, y: 16, filter: "blur(4px)" },
+  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { type: "spring" as const, stiffness: 200, damping: 25 } },
 };
 
 export default function SettingsPage() {
@@ -127,9 +127,9 @@ export default function SettingsPage() {
   }
 
   const inputClass =
-    "w-full px-3.5 py-2.5 rounded-xl border border-border bg-bg text-sm text-text " +
-    "placeholder:text-text-light focus:outline-none focus:ring-2 focus:ring-primary/20 " +
-    "focus:border-primary transition-all";
+    "w-full px-4 py-3 rounded-xl border border-black/[0.06] bg-white/50 text-sm text-text font-medium " +
+    "placeholder:text-text-light focus:outline-none focus:ring-2 focus:ring-primary/15 " +
+    "focus:border-primary/30 focus:bg-white transition-all";
 
   return (
     <motion.div
@@ -138,9 +138,10 @@ export default function SettingsPage() {
       initial="hidden"
       animate="show"
     >
-      <motion.h1 variants={fadeUp} className="text-2xl font-bold text-text">
-        Settings
-      </motion.h1>
+      <motion.div variants={fadeUp}>
+        <p className="text-xs text-text-light font-semibold uppercase tracking-widest mb-1">Configuration</p>
+        <h1 className="text-2xl font-extrabold text-text tracking-tight">Settings</h1>
+      </motion.div>
 
       <form onSubmit={handleSave} className="space-y-5">
         <motion.div variants={fadeUp}>
@@ -238,11 +239,12 @@ export default function SettingsPage() {
           <motion.button
             type="submit"
             disabled={saving}
-            whileTap={{ scale: 0.98 }}
-            className={`w-full py-3 rounded-xl font-semibold text-sm transition-all shadow-sm ${
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.97 }}
+            className={`w-full py-3.5 rounded-xl font-bold text-sm transition-all ${
               saved
-                ? "bg-accent text-white"
-                : "bg-primary text-white hover:bg-primary-dark"
+                ? "bg-gradient-to-r from-accent to-accent-light text-white shadow-md shadow-accent/20"
+                : "bg-gradient-to-r from-primary to-primary-light text-white hover:shadow-lg hover:shadow-primary/25"
             } disabled:opacity-50`}
           >
             <AnimatePresence mode="wait">

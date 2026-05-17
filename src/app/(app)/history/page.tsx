@@ -16,12 +16,12 @@ const MEAL_SECTIONS: MealPeriod[] = ["breakfast", "lunch", "dinner", "snack"];
 
 const stagger = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+  show: { opacity: 1, transition: { staggerChildren: 0.1 } },
 };
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0 },
+  hidden: { opacity: 0, y: 16, filter: "blur(4px)" },
+  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { type: "spring" as const, stiffness: 200, damping: 25 } },
 };
 
 export default function HistoryPage() {
@@ -124,9 +124,10 @@ export default function HistoryPage() {
       initial="hidden"
       animate="show"
     >
-      <motion.h1 variants={fadeUp} className="text-2xl font-bold text-text">
-        History
-      </motion.h1>
+      <motion.div variants={fadeUp}>
+        <p className="text-xs text-text-light font-semibold uppercase tracking-widest mb-1">Past Logs</p>
+        <h1 className="text-2xl font-extrabold text-text tracking-tight">History</h1>
+      </motion.div>
 
       <motion.div variants={fadeUp} className="flex gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 scrollbar-hide">
         {dates.map((d) => {
@@ -139,14 +140,14 @@ export default function HistoryPage() {
               className={`relative flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 active
                   ? "text-white"
-                  : "text-text-muted hover:text-text hover:bg-bg-warm"
+                  : "text-text-muted hover:text-text"
               }`}
             >
               {active && (
                 <motion.div
                   layoutId="historyDatePill"
-                  className="absolute inset-0 bg-primary rounded-full"
-                  transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+                  className="absolute inset-0 bg-gradient-to-r from-primary to-primary-light rounded-full shadow-sm shadow-primary/20"
+                  transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
                 />
               )}
               <span className="relative z-10">{formatDateDisplay(d)}</span>
@@ -190,23 +191,23 @@ export default function HistoryPage() {
             exit={{ opacity: 0 }}
             className="space-y-3"
           >
-            <Card className="p-5">
-              <div className="grid grid-cols-4 text-center gap-2">
+            <Card className="p-6" glow>
+              <div className="grid grid-cols-4 text-center gap-3">
                 <div>
-                  <div className="text-xl font-bold text-text">{Math.round(totals.calories)}</div>
-                  <div className="text-xs text-text-muted font-medium">kcal</div>
+                  <div className="text-2xl font-extrabold text-text tracking-tight">{Math.round(totals.calories)}</div>
+                  <div className="text-[10px] text-text-muted font-semibold uppercase tracking-wider mt-0.5">kcal</div>
                 </div>
                 <div>
-                  <div className="text-xl font-bold text-protein">{Math.round(totals.proteinG)}g</div>
-                  <div className="text-xs text-text-muted font-medium">protein</div>
+                  <div className="text-2xl font-extrabold text-protein tracking-tight">{Math.round(totals.proteinG)}g</div>
+                  <div className="text-[10px] text-text-muted font-semibold uppercase tracking-wider mt-0.5">protein</div>
                 </div>
                 <div>
-                  <div className="text-xl font-bold text-carbs">{Math.round(totals.carbsG)}g</div>
-                  <div className="text-xs text-text-muted font-medium">carbs</div>
+                  <div className="text-2xl font-extrabold text-carbs tracking-tight">{Math.round(totals.carbsG)}g</div>
+                  <div className="text-[10px] text-text-muted font-semibold uppercase tracking-wider mt-0.5">carbs</div>
                 </div>
                 <div>
-                  <div className="text-xl font-bold text-fat">{Math.round(totals.fatG)}g</div>
-                  <div className="text-xs text-text-muted font-medium">fat</div>
+                  <div className="text-2xl font-extrabold text-fat tracking-tight">{Math.round(totals.fatG)}g</div>
+                  <div className="text-[10px] text-text-muted font-semibold uppercase tracking-wider mt-0.5">fat</div>
                 </div>
               </div>
             </Card>

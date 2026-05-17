@@ -6,19 +6,23 @@ interface CardProps {
   children: React.ReactNode;
   className?: string;
   hover?: boolean;
+  glow?: boolean;
 }
 
-export default function Card({ children, className = "", hover = false }: CardProps) {
+export default function Card({ children, className = "", hover = false, glow = false }: CardProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-      whileHover={hover ? { scale: 1.01, y: -2 } : undefined}
-      className={`bg-card rounded-2xl border border-border shadow-[0_1px_3px_rgba(0,0,0,0.04)] ${
-        hover ? "cursor-pointer transition-shadow hover:shadow-md" : ""
-      } ${className}`}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+      whileHover={hover ? { scale: 1.015, y: -3, transition: { type: "spring", stiffness: 400, damping: 25 } } : undefined}
+      className={`relative rounded-2xl glass-card ${
+        hover ? "cursor-pointer" : ""
+      } ${glow ? "ring-1 ring-primary/5" : ""} ${className}`}
     >
+      {glow && (
+        <div className="absolute -inset-px rounded-2xl bg-gradient-to-br from-primary/5 via-transparent to-accent/5 -z-10 blur-sm" />
+      )}
       {children}
     </motion.div>
   );

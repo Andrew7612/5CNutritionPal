@@ -34,22 +34,24 @@ export default function HallSelector({ halls, selectedId, onSelect }: HallSelect
             <motion.button
               key={hall.id}
               onClick={() => onSelect(hall.id)}
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ scale: 1.03, y: -1 }}
+              whileTap={{ scale: 0.96 }}
               className={`relative flex-shrink-0 px-4 py-2.5 rounded-xl text-sm font-medium transition-all border overflow-hidden ${
                 active
-                  ? "text-white border-transparent shadow-md"
-                  : "bg-card border-border text-text hover:border-primary/30 hover:shadow-sm"
+                  ? "text-white border-transparent shadow-lg"
+                  : "glass-card text-text hover:border-primary/20"
               }`}
             >
               {active && (
                 <motion.div
                   layoutId="hallBg"
                   className={`absolute inset-0 bg-gradient-to-br ${COLLEGE_COLORS[hall.college] ?? "from-primary to-primary-dark"}`}
-                  transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
+                  transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                  style={{ boxShadow: "0 4px 20px rgba(0,0,0,0.15)" }}
                 />
               )}
-              <span className="relative z-10 block font-semibold">{hall.name}</span>
-              <span className={`relative z-10 block text-xs mt-0.5 ${active ? "text-white/75" : "text-text-muted"}`}>
+              <span className="relative z-10 block font-bold">{hall.name}</span>
+              <span className={`relative z-10 block text-[10px] mt-0.5 font-medium ${active ? "text-white/80" : "text-text-muted"}`}>
                 {hall.college}
               </span>
             </motion.button>

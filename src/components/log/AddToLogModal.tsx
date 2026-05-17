@@ -57,38 +57,43 @@ export default function AddToLogModal({ item, onClose, onAdd }: AddToLogModalPro
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center"
+        className="fixed inset-0 bg-black/40 backdrop-blur-md z-50 flex items-end sm:items-center justify-center"
         onClick={onClose}
       >
         <motion.div
-          initial={{ y: 100, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 100, opacity: 0 }}
-          transition={{ type: "spring", bounce: 0.15 }}
-          className="bg-card w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-5 max-h-[85vh] overflow-y-auto"
+          initial={{ y: 100, opacity: 0, scale: 0.95 }}
+          animate={{ y: 0, opacity: 1, scale: 1 }}
+          exit={{ y: 100, opacity: 0, scale: 0.95 }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+          className="glass-card-elevated w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-5 max-h-[85vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex justify-between items-start">
             <div>
-              <h3 className="font-bold text-lg text-text">{item.name}</h3>
+              <h3 className="font-extrabold text-lg text-text tracking-tight">{item.name}</h3>
               {item.station && (
-                <p className="text-sm text-text-muted capitalize">{item.station}</p>
+                <p className="text-xs text-text-muted capitalize mt-0.5">{item.station}</p>
               )}
             </div>
-            <button onClick={onClose} className="text-text-light hover:text-text text-xl leading-none p-1 -mr-1">
+            <motion.button
+              whileHover={{ scale: 1.1, rotate: 90 }}
+              whileTap={{ scale: 0.9 }}
+              onClick={onClose}
+              className="text-text-light hover:text-text text-lg leading-none p-2 -mr-2 rounded-full hover:bg-black/[0.04] transition-colors"
+            >
               ✕
-            </button>
+            </motion.button>
           </div>
 
           {n && (
             <div className="flex items-center gap-2">
               <NutritionBadge sourceType={n.sourceType} />
-              <span className="text-xs text-text-muted">{n.servingLabel}</span>
+              <span className="text-[11px] text-text-muted font-medium">{n.servingLabel}</span>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-text-muted mb-2 uppercase tracking-wide">
+            <label className="block text-[10px] font-bold text-text-muted mb-2.5 uppercase tracking-widest">
               Servings
             </label>
             <div className="flex gap-2 flex-wrap">
@@ -96,18 +101,19 @@ export default function AddToLogModal({ item, onClose, onAdd }: AddToLogModalPro
                 <motion.button
                   key={q}
                   onClick={() => setQty(q)}
-                  whileTap={{ scale: 0.95 }}
-                  className={`relative px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.92 }}
+                  className={`relative px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                     qty === q
                       ? "text-white"
-                      : "border border-border hover:border-primary/30 text-text"
+                      : "border border-black/[0.06] hover:border-primary/30 text-text bg-white/50"
                   }`}
                 >
                   {qty === q && (
                     <motion.div
                       layoutId="qtyPill"
-                      className="absolute inset-0 bg-primary rounded-xl"
-                      transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+                      className="absolute inset-0 bg-gradient-to-r from-primary to-primary-light rounded-xl shadow-sm shadow-primary/20"
+                      transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
                     />
                   )}
                   <span className="relative z-10">{q}</span>
@@ -117,7 +123,7 @@ export default function AddToLogModal({ item, onClose, onAdd }: AddToLogModalPro
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-text-muted mb-2 uppercase tracking-wide">
+            <label className="block text-[10px] font-bold text-text-muted mb-2.5 uppercase tracking-widest">
               Meal
             </label>
             <div className="flex gap-2 flex-wrap">
@@ -125,18 +131,19 @@ export default function AddToLogModal({ item, onClose, onAdd }: AddToLogModalPro
                 <motion.button
                   key={p}
                   onClick={() => setMeal(p)}
-                  whileTap={{ scale: 0.95 }}
-                  className={`relative px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.92 }}
+                  className={`relative px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                     meal === p
                       ? "text-white"
-                      : "border border-border hover:border-primary/30 text-text"
+                      : "border border-black/[0.06] hover:border-primary/30 text-text bg-white/50"
                   }`}
                 >
                   {meal === p && (
                     <motion.div
                       layoutId="mealPill"
-                      className="absolute inset-0 bg-primary rounded-xl"
-                      transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+                      className="absolute inset-0 bg-gradient-to-r from-primary to-primary-light rounded-xl shadow-sm shadow-primary/20"
+                      transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
                     />
                   )}
                   <span className="relative z-10">{MEAL_PERIOD_LABELS[p]}</span>
@@ -146,30 +153,35 @@ export default function AddToLogModal({ item, onClose, onAdd }: AddToLogModalPro
           </div>
 
           {n && n.sourceType !== "unavailable" && (
-            <div className="bg-bg-warm rounded-2xl p-4 grid grid-cols-4 gap-2 text-center">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="glass-card rounded-2xl p-4 grid grid-cols-4 gap-2 text-center"
+            >
               <div>
-                <div className="font-bold text-lg text-text">{scaledCal ?? "—"}</div>
-                <div className="text-xs text-text-muted font-medium">kcal</div>
+                <div className="font-extrabold text-lg text-text">{scaledCal ?? "—"}</div>
+                <div className="text-[10px] text-text-muted font-semibold uppercase">kcal</div>
               </div>
               <div>
-                <div className="font-bold text-lg text-protein">{scaledP ?? "—"}</div>
-                <div className="text-xs text-text-muted font-medium">protein</div>
+                <div className="font-extrabold text-lg text-protein">{scaledP ?? "—"}</div>
+                <div className="text-[10px] text-text-muted font-semibold uppercase">protein</div>
               </div>
               <div>
-                <div className="font-bold text-lg text-carbs">{scaledC ?? "—"}</div>
-                <div className="text-xs text-text-muted font-medium">carbs</div>
+                <div className="font-extrabold text-lg text-carbs">{scaledC ?? "—"}</div>
+                <div className="text-[10px] text-text-muted font-semibold uppercase">carbs</div>
               </div>
               <div>
-                <div className="font-bold text-lg text-fat">{scaledF ?? "—"}</div>
-                <div className="text-xs text-text-muted font-medium">fat</div>
+                <div className="font-extrabold text-lg text-fat">{scaledF ?? "—"}</div>
+                <div className="text-[10px] text-text-muted font-semibold uppercase">fat</div>
               </div>
-            </div>
+            </motion.div>
           )}
 
           <motion.button
             onClick={handleSubmit}
-            whileTap={{ scale: 0.98 }}
-            className="w-full bg-primary text-white py-3 rounded-xl font-semibold text-sm hover:bg-primary-dark transition-colors shadow-sm"
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.97 }}
+            className="w-full bg-gradient-to-r from-primary to-primary-light text-white py-3.5 rounded-xl font-bold text-sm hover:shadow-lg hover:shadow-primary/25 transition-all"
           >
             Add to log
           </motion.button>

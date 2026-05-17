@@ -1,14 +1,29 @@
+"use client";
+
+import { motion } from "framer-motion";
+
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-shimmer rounded-lg ${className}`} />;
+  return (
+    <motion.div
+      className={`animate-shimmer rounded-lg ${className}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3 }}
+    />
+  );
 }
 
 export function CardSkeleton() {
   return (
-    <div className="bg-card rounded-2xl border border-border p-5 space-y-3">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="glass-card rounded-2xl p-5 space-y-3"
+    >
       <Skeleton className="h-4 w-1/3" />
       <Skeleton className="h-3 w-full" />
       <Skeleton className="h-3 w-2/3" />
-    </div>
+    </motion.div>
   );
 }
 
@@ -24,29 +39,35 @@ export function MenuItemSkeleton() {
           <Skeleton className="h-3 w-12" />
         </div>
       </div>
-      <Skeleton className="h-8 w-16 rounded-lg" />
+      <Skeleton className="h-8 w-16 rounded-xl" />
     </div>
   );
 }
 
 export function DashboardSkeleton() {
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <Skeleton className="h-7 w-24" />
-        <Skeleton className="h-4 w-32" />
-      </div>
-      <div className="bg-card rounded-2xl border border-border p-6">
-        <div className="flex justify-center py-4">
-          <Skeleton className="h-36 w-36 rounded-full" />
-        </div>
-        <div className="space-y-3 pt-2">
-          <Skeleton className="h-3 w-full" />
-          <Skeleton className="h-3 w-full" />
-          <Skeleton className="h-3 w-full" />
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="space-y-5"
+    >
+      <div className="flex justify-between items-end">
+        <div>
+          <Skeleton className="h-3 w-20 mb-2" />
+          <Skeleton className="h-7 w-40" />
         </div>
       </div>
-      <div className="bg-card rounded-2xl border border-border p-5 space-y-4">
+      <div className="glass-card rounded-2xl p-6">
+        <div className="flex justify-center py-6">
+          <Skeleton className="h-44 w-44 rounded-full" />
+        </div>
+        <div className="space-y-4 pt-3 px-2">
+          <Skeleton className="h-2.5 w-full rounded-full" />
+          <Skeleton className="h-2.5 w-full rounded-full" />
+          <Skeleton className="h-2.5 w-full rounded-full" />
+        </div>
+      </div>
+      <div className="glass-card rounded-2xl p-5 space-y-4">
         <Skeleton className="h-5 w-24" />
         {[1, 2, 3].map((i) => (
           <div key={i} className="space-y-2 py-2">
@@ -55,6 +76,6 @@ export function DashboardSkeleton() {
           </div>
         ))}
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -20,18 +20,19 @@ export default function DatePicker({ selectedDate, onSelect }: DatePickerProps) 
           <motion.button
             key={d}
             onClick={() => onSelect(d)}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.93 }}
             className={`relative flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
               active
                 ? "text-white"
-                : "text-text-muted hover:text-text hover:bg-bg-warm"
+                : "text-text-muted hover:text-text"
             }`}
           >
             {active && (
               <motion.div
                 layoutId="datePill"
-                className="absolute inset-0 bg-primary rounded-full"
-                transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
+                className="absolute inset-0 bg-gradient-to-r from-primary to-primary-light rounded-full shadow-sm shadow-primary/20"
+                transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
               />
             )}
             <span className="relative z-10">{today ? "Today" : formatDateDisplay(d)}</span>

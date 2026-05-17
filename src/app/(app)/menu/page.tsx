@@ -22,12 +22,12 @@ import type {
 
 const stagger = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+  show: { opacity: 1, transition: { staggerChildren: 0.1 } },
 };
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0 },
+  hidden: { opacity: 0, y: 16, filter: "blur(4px)" },
+  show: { opacity: 1, y: 0, filter: "blur(0px)", transition: { type: "spring" as const, stiffness: 200, damping: 25 } },
 };
 
 export default function MenuPage() {
@@ -239,9 +239,10 @@ export default function MenuPage() {
       initial="hidden"
       animate="show"
     >
-      <motion.h1 variants={fadeUp} className="text-2xl font-bold text-text">
-        Browse Menu
-      </motion.h1>
+      <motion.div variants={fadeUp}>
+        <p className="text-xs text-text-light font-semibold uppercase tracking-widest mb-1">Dining Halls</p>
+        <h1 className="text-2xl font-extrabold text-text tracking-tight">Browse Menu</h1>
+      </motion.div>
 
       <motion.div variants={fadeUp}>
         <HallSelector halls={halls} selectedId={selectedHall} onSelect={setSelectedHall} />
@@ -270,13 +271,23 @@ export default function MenuPage() {
               ))}
             </div>
           ) : menuItems.length === 0 ? (
-            <div className="text-center py-12">
-              <div className="text-4xl mb-3">🍽️</div>
-              <p className="text-sm font-medium text-text mb-1">No menu items yet</p>
-              <p className="text-xs text-text-muted max-w-[240px] mx-auto">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="text-center py-14"
+            >
+              <motion.div
+                className="text-4xl mb-3"
+                animate={{ y: [0, -4, 0] }}
+                transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+              >
+                🍽️
+              </motion.div>
+              <p className="text-sm font-semibold text-text mb-1">No menu items yet</p>
+              <p className="text-xs text-text-muted max-w-[240px] mx-auto leading-relaxed">
                 Menu data updates daily. Try selecting a different date or dining hall.
               </p>
-            </div>
+            </motion.div>
           ) : (
             menuItems.map((item, i) => (
               <MenuItemCard
