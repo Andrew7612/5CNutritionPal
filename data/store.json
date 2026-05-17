@@ -1,0 +1,25 @@
+{
+  "goals": {
+    "calorieTarget": 4000,
+    "proteinGTarget": null,
+    "carbsGTarget": null,
+    "fatGTarget": null
+  },
+  "logs": {
+    "2026-04-29": [
+      {
+        "mealPeriod": "lunch",
+        "itemName": "Steak Fajitas",
+        "servingLabel": "3 oz",
+        "servingQty": 2,
+        "calories": 120.35,
+        "proteinG": 10.63,
+        "carbsG": 2.61,
+        "fatG": 2.72,
+        "sourceType": "official",
+        "id": "8819abe5-0bf7-49db-ae9a-ef3390f698f3",
+        "loggedAt": "2026-04-30T02:21:06.918Z"
+      }
+    ]
+  }
+}
